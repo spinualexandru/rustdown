@@ -630,6 +630,7 @@ dependencies = [
  "clap",
  "html2md",
  "html5ever",
+ "indexmap",
  "pulldown-cmark",
  "syntect",
  "termcolor",

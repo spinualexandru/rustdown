@@ -90,7 +90,10 @@ cargo run -- references/rendering-audit.md
 cargo run -- --width 40 references/rendering-audit.md
 cargo run -- --highlight --theme light references/test.md
 cargo test
+cargo bench --bench render
 ```
+
+The benchmark reports median rendering times over nine runs per input, including parsing, layout, and writing to an in-memory ANSI buffer.
 
 For an optional check against Kitty's native terminal parser, install Kitty, run `cargo build`, then:
 

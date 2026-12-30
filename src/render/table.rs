@@ -2,6 +2,22 @@ use super::{Renderer, layout::*};
 use crate::markdown::Node;
 use pulldown_cmark::{Alignment, Tag};
 
+fn natural_width(cell: &[Span]) -> usize {
+    // Single-line cells are already trimmed. If trimming emptied a boundary
+    // span, wrapping may also discard whitespace in the adjacent span.
+    if cell
+        .iter()
+        .all(|s| !s.text.is_empty() && !s.text.contains('\n'))
+    {
+        return width(cell);
+    }
+    wrap(cell, usize::MAX)
+        .iter()
+        .map(|line| width(line))
+        .max()
+        .unwrap_or(0)
+}
+
 impl Renderer<'_> {
     pub(super) fn table(
         &self,
@@ -25,10 +41,11 @@ impl Renderer<'_> {
                                 },
                             );
                             if let Some(first) = content.first_mut() {
-                                first.text = first.text.trim_start().to_string();
+                                let leading = first.text.len() - first.text.trim_start().len();
+                                first.text.drain(..leading);
                             }
                             if let Some(last) = content.last_mut() {
-                                last.text = last.text.trim_end().to_string();
+                                last.text.truncate(last.text.trim_end().len());
                             }
                             Some(content)
                         } else {
@@ -55,8 +72,8 @@ impl Renderer<'_> {
             for row in rows.iter().skip(1) {
                 let mut record = Vec::new();
                 for (i, cell) in row.iter().enumerate() {
-                    let label = header.get(i).cloned().unwrap_or_default();
-                    record.extend(wrap(&label, columns));
+                    let label = header.get(i).map(Vec::as_slice).unwrap_or_default();
+                    record.extend(wrap(label, columns));
                     if columns >= 4 {
                         record.extend(prefix(wrap(cell, columns - 2), plain("  "), plain("  ")));
                     } else {
@@ -70,14 +87,7 @@ impl Renderer<'_> {
         let mut desired = vec![3; count];
         for row in &rows {
             for (i, cell) in row.iter().enumerate() {
-                desired[i] = desired[i].max(
-                    wrap(cell, usize::MAX)
-                        .iter()
-                        .map(|l| width(l))
-                        .max()
-                        .unwrap_or(0)
-                        .min(columns),
-                );
+                desired[i] = desired[i].max(natural_width(cell).min(columns));
             }
         }
         // Cap wide columns evenly while preserving naturally narrow columns.
@@ -115,14 +125,14 @@ impl Renderer<'_> {
         }];
         let vertical = if self.options.ascii { "|" } else { "│" };
         for (row_index, row) in rows.iter().enumerate() {
-            let cells: Vec<Lines> = (0..count)
-                .map(|i| wrap(row.get(i).map(Vec::as_slice).unwrap_or(&[]), widths[i]))
+            let mut cells: Vec<_> = (0..count)
+                .map(|i| wrap(row.get(i).map(Vec::as_slice).unwrap_or(&[]), widths[i]).into_iter())
                 .collect();
-            let height = cells.iter().map(Vec::len).max().unwrap_or(1);
-            for y in 0..height {
+            let height = cells.iter().map(ExactSizeIterator::len).max().unwrap_or(1);
+            for _ in 0..height {
                 let mut line = vec![span(vertical, Style::muted())];
                 for i in 0..count {
-                    let content = cells[i].get(y).cloned().unwrap_or_default();
+                    let content = cells[i].next().unwrap_or_default();
                     let padding = widths[i].saturating_sub(width(&content));
                     let left = match alignments[i] {
                         Alignment::Right => padding,

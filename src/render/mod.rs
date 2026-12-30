@@ -4,6 +4,7 @@ mod layout;
 mod table;
 
 use crate::markdown::{Node, parse};
+use indexmap::IndexSet;
 use layout::*;
 use pulldown_cmark::{BlockQuoteKind, CodeBlockKind, Event, Tag};
 use std::sync::OnceLock;
@@ -67,7 +68,7 @@ pub(crate) struct Renderer<'a> {
     source: &'a str,
     options: &'a RenderOptions,
     html_depth: usize,
-    references: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
+    references: std::rc::Rc<std::cell::RefCell<IndexSet<String>>>,
 }
 
 impl<'a> Renderer<'a> {

@@ -196,54 +196,48 @@ impl Renderer<'_> {
     }
 
     fn link(&self, mut content: Line, uri: &str, style: Style) -> Line {
+        if self.options.links == LinkStyle::Text {
+            return content;
+        }
         let uri = crate::markdown::sanitize(uri);
         if uri.is_empty() {
             return content;
         }
-        let label = text(&content);
-        match self.options.links {
-            LinkStyle::Text => {}
-            LinkStyle::Reference => {
-                let mut references = self.references.borrow_mut();
-                let number = if let Some(index) = references.iter().position(|s| s == &uri) {
-                    index + 1
-                } else {
-                    references.push(uri);
-                    references.len()
-                };
+        if self.options.links == LinkStyle::Reference {
+            let (index, _) = self.references.borrow_mut().insert_full(uri);
+            push(
+                &mut content,
+                span(
+                    format!("[{}]", index + 1),
+                    Style {
+                        fg: Some(Color::Cyan),
+                        ..style
+                    },
+                ),
+            );
+        } else if self.options.links == LinkStyle::Hyperlink
+            && let Some(destination) = hyperlink_uri(&uri)
+        {
+            let destination: std::sync::Arc<str> = destination.into();
+            if content.iter().all(|s| s.text.is_empty()) {
+                content.push(span(uri, style));
+            }
+            for s in &mut content {
+                s.link = Some(destination.clone());
+            }
+        } else {
+            let label = text(&content);
+            if label != uri && label != uri.trim_start_matches("mailto:") {
                 push(
                     &mut content,
                     span(
-                        format!("[{number}]"),
+                        format!(" ({uri})"),
                         Style {
                             fg: Some(Color::Cyan),
                             ..style
                         },
                     ),
                 );
-            }
-            LinkStyle::Hyperlink if hyperlink_uri(&uri).is_some() => {
-                let destination: std::sync::Arc<str> = hyperlink_uri(&uri).unwrap().into();
-                if label.is_empty() {
-                    content.push(span(&uri, style));
-                }
-                for s in &mut content {
-                    s.link = Some(destination.clone());
-                }
-            }
-            LinkStyle::Inline | LinkStyle::Hyperlink => {
-                if label != uri && label != uri.trim_start_matches("mailto:") {
-                    push(
-                        &mut content,
-                        span(
-                            format!(" ({uri})"),
-                            Style {
-                                fg: Some(Color::Cyan),
-                                ..style
-                            },
-                        ),
-                    );
-                }
             }
         }
         content

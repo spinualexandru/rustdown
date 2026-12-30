@@ -19,6 +19,10 @@ path = "src/main.rs"
 name = "rustdown"
 path = "src/lib.rs"
 
+[[bench]]
+name = "render"
+harness = false
+
 [dependencies]
 termcolor = "1.4.1"
 pulldown-cmark = { version = "0.13.4", default-features = false, features = [
@@ -28,6 +32,7 @@ pulldown-cmark = { version = "0.13.4", default-features = false, features = [
 clap = { version = "4.6.7", features = ["derive"] }
 html2md = "0.2.17"
 html5ever = "0.39.0"
+indexmap = "2"
 unicode-width = "0.2.2"
 unicode-segmentation = "1.13.3"
 terminal_size = "0.4.4"

@@ -109,6 +109,21 @@ fn table_alignment_and_unicode_borders_use_terminal_columns() {
 }
 
 #[test]
+fn multiline_cells_use_the_widest_physical_line() {
+    let s = render("| name | info |\n|---|---|\n|**abc**|hello<br>world!|\n|x|👩‍💻|\n");
+    assert_eq!(
+        s,
+        "┌──────┬────────┐\n\
+         │ name │ info   │\n\
+         ├──────┼────────┤\n\
+         │ abc  │ hello  │\n\
+         │      │ world! │\n\
+         │ x    │ 👩‍💻     │\n\
+         └──────┴────────┘\n"
+    );
+}
+
+#[test]
 fn headings_measure_display_width() {
     assert_eq!(render("# 日本語\n"), "日本語\n======\n");
     assert_eq!(render("# e\u{301}\n"), "e\u{301}\n=\n");
@@ -221,6 +236,34 @@ fn long_words_wrap_without_splitting_graphemes() {
         },
     );
     assert_eq!(s, "👩‍💻👩‍💻\n👩‍💻\ne\u{301}e\u{301}e\u{301}\n");
+}
+
+#[test]
+fn wrapping_keeps_styled_words_together_and_drops_only_boundary_spaces() {
+    let s = render_options(
+        "go **ab**cd ef\tgh\n\njkl mn\u{a0}op\n\n123 **ab**cd\n\nx         y",
+        RenderOptions {
+            width: 7,
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        s,
+        "go abcd\nef gh\n\njkl\nmn\u{a0}op\n\n123\nabcd\n\nx\ny\n"
+    );
+}
+
+#[test]
+fn wrapping_accounts_for_ligatures_across_graphemes() {
+    // Lam-alef occupies one column even though each letter alone occupies one.
+    let s = render_options(
+        "لاxy\n\nلا z\n",
+        RenderOptions {
+            width: 3,
+            ..Default::default()
+        },
+    );
+    assert_eq!(s, "لاxy\n\nلا z\n");
 }
 
 #[test]
@@ -678,6 +721,19 @@ fn code_wrapping_retains_all_spaces_and_expands_tabs() {
         .collect();
     assert_eq!(body, "    abc  def    xyz  ");
     assert!(s.contains("│ \n"));
+}
+
+#[test]
+fn wrapped_tabs_use_the_original_code_column_across_line_breaks() {
+    let s = render_options(
+        "```\nabcde\txy\t界e\u{301}\n```",
+        RenderOptions {
+            width: 8,
+            wrap_code: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(s, "╭─ code\n│ abcde \n│   xy  \n│ 界e\u{301}\n╰─\n");
 }
 
 #[test]
